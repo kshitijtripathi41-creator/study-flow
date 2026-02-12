@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0, viewport-fit=cover">
+    <title>StudyFlow</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = { darkMode: 'class', theme: { extend: { colors: { primary: '#6366f1', accent: '#f43f5e' } } } }
+    </script>
+    <style>
+        body { font-family: ui-sans-serif, system-ui; -webkit-tap-highlight-color: transparent; }
+        .safe-bottom { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
+        .glass { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(12px); }
+        .dark .glass { background: rgba(17, 24, 39, 0.8); }
+        #loading { position: fixed; inset: 0; background: #fff; z-index: 9999; display: flex; align-items: center; justify-content: center; }
+        .dark #loading { background: #111827; }
+        .badge-easy { background: #dcfce7; color: #166534; }
+        .badge-medium { background: #fef9c3; color: #854d0e; }
+        .badge-hard { background: #fee2e2; color: #991b1b; }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-gray-950 text-slate-900 dark:text-slate-100 min-h-screen transition-colors">
+
+    <div id="loading"><b>Loading StudyFlow...</b></div>
+
+    <div id="app" class="hidden flex flex-col min-h-screen">
+        <header class="sticky top-0 z-40 glass border-b border-slate-200 dark:border-gray-800 px-6 py-4">
+            <div class="max-w-xl mx-auto flex justify-between items-center">
+                <div>
+                    <h1 class="text-xl font-black bg-gradient-to-r from-primary to-purple-500 bg-clip-text text-transparent">StudyFlow</h1>
+                    <p id="header-date" class="text-[10px] font-bold text-slate-400 uppercase tracking-widest"></p>
+                </div>
+                <button id="theme-toggle" class="p-2 bg-slate-100 dark:bg-gray-800 rounded-xl">🌙</button>
+            </div>
+        </header>
+
+        <main class="flex-grow max-w-xl mx-auto w-full px-5 py-6 safe-bottom">
+            <div id="focus-banner" class="hidden mb-6 p-4 bg-accent/10 border border-accent/20 rounded-2xl flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <span class="font-bold text-accent" id="timer-display">25:00</span>
+                    <span class="text-xs font-medium text-accent/80" id="timer-label">Focusing...</span>
+                </div>
+                <button onclick="pomo.stop()" class="text-xs font-bold text-accent">STOP</button>
+            </div>
+
+            <section class="mb-8">
+                <div class="flex items-end justify-between mb-4">
+                    <h2 class="text-lg font-bold">Today's Sessions</h2>
+                    <span id="today-count" class="text-[10px] font-bold bg-slate-200 dark:bg-gray-800 px-2 py-1 rounded-lg">0 Tasks</span>
+                </div>
+                <div id="daily-list" class="space-y-3"></div>
+            </section>
+
+            <section>
+                <h2 class="text-lg font-bold mb-4">Master Timeline</h2>
+                <div id="master-list" class="space-y-3"></div>
+            </section>
+        </main>
+
+        <nav class="fixed bottom-0 inset-x-0 glass border-t border-slate-200 dark:border-gray-800 p-4 pb-8 z-40">
+            <div class="max-w-xl mx-auto flex justify-between items-center">
+                <div class="flex gap-6">
+                    <button onclick="window.scrollTo({top:0,behavior:'smooth'})" class="text-xl">📅</button>
+                    <button onclick="document.getElementById('master-list').scrollIntoView({behavior:'smooth'})" class="text-xl">📊</button>
+                </div>
+                <button id="add-task-btn" class="bg-primary text-white px-5 py-3 rounded-xl font-bold shadow-lg active:scale-95 transition-all">+ New Task</button>
+            </div>
+        </nav>
+
+        <div id="modal" class="fixed inset-0 z-50 hidden">
+            <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"></div>
+            <div class="absolute bottom-0 inset-x-0 bg-white dark:bg-gray-900 rounded-t-3xl p-8 max-w-xl mx-auto border-t border-slate-200 dark:border-gray-800">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-xl font-bold">Add Homework</h3>
+                    <button id="close-modal">✕</button>
+                </div>
+                <form id="task-form" class="space-y-4">
+                    <input type="text" name="subject" required placeholder="Subject" class="w-full bg-slate-100 dark:bg-gray-800 p-3 rounded-xl outline-none">
+                    <input type="text" name="name" required placeholder="Task Title" class="w-full bg-slate-100 dark:bg-gray-800 p-3 rounded-xl outline-none">
+                    <div class="grid grid-cols-2 gap-4">
+                        <input type="date" name="deadline" required class="w-full bg-slate-100 dark:bg-gray-800 p-3 rounded-xl outline-none">
+                        <input type="number" name="hours" required min="1" step="0.5" placeholder="Total Hours" class="w-full bg-slate-100 dark:bg-gray-800 p-3 rounded-xl outline-none">
+                    </div>
+                    <div class="flex gap-2">
+                        <label class="flex-1"><input type="radio" name="difficulty" value="Easy" class="hidden peer"><div class="p-2 text-center rounded-lg bg-slate-100 dark:bg-gray-800 peer-checked:bg-green-100 peer-checked:text-green-700 font-bold border-2 border-transparent peer-checked:border-green-500">Easy</div></label>
+                        <label class="flex-1"><input type="radio" name="difficulty" value="Medium" checked class="hidden peer"><div class="p-2 text-center rounded-lg bg-slate-100 dark:bg-gray-800 peer-checked:bg-amber-100 peer-checked:text-amber-700 font-bold border-2 border-transparent peer-checked:border-amber-500">Med</div></label>
+                        <label class="flex-1"><input type="radio" name="difficulty" value="Hard" class="hidden peer"><div class="p-2 text-center rounded-lg bg-slate-100 dark:bg-gray-800 peer-checked:bg-rose-100 peer-checked:text-rose-700 font-bold border-2 border-transparent peer-checked:border-rose-500">Hard</div></label>
+                    </div>
+                    <button type="submit" class="w-full bg-primary text-white font-bold py-4 rounded-xl">Generate Plan</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <audio id="beep-sound" src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg"></audio>
+
+    <script>
+        const app = {
+            tasks: [],
+            init() {
+                this.tasks = JSON.parse(localStorage.getItem('sf_db')) || [];
+                if (localStorage.getItem('sf_theme') === 'dark') document.documentElement.classList.add('dark');
+                this.setupUI();
+                this.render();
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('app').classList.remove('hidden');
+            },
+            save() { localStorage.setItem('sf_db', JSON.stringify(this.tasks)); },
+            setupUI() {
+                document.getElementById('header-date').innerText = new Date().toLocaleDateString(undefined, {weekday:'long', month:'short', day:'numeric'});
+                document.getElementById('add-task-btn').onclick = () => document.getElementById('modal').classList.remove('hidden');
+                document.getElementById('close-modal').onclick = () => document.getElementById('modal').classList.add('hidden');
+                document.getElementById('theme-toggle').onclick = () => {
+                    const isDark = document.documentElement.classList.toggle('dark');
+                    localStorage.setItem('sf_theme', isDark ? 'dark' : 'light');
+                };
+                document.getElementById('task-form').onsubmit = (e) => {
+                    e.preventDefault();
+                    const fd = new FormData(e.target);
+                    this.tasks.push({
+                        id: Date.now(), subject: fd.get('subject'), name: fd.get('name'),
+                        deadline: fd.get('deadline'), totalHours: parseFloat(fd.get('hours')),
+                        difficulty: fd.get('difficulty'), sessions: []
+                    });
+                    this.save(); this.render();
+                    e.target.reset(); document.getElementById('modal').classList.add('hidden');
+                };
+            },
+            render() {
+                const todayStr = new Date().toISOString().split('T')[0];
+                const sched = this.tasks.map(t => {
+                    const days = Math.max(1, Math.ceil((new Date(t.deadline) - new Date().setHours(0,0,0,0)) / 86400000) + 1);
+                    const done = t.sessions.reduce((acc, s) => acc + s.hours, 0);
+                    const left = t.totalHours - done;
+                    if (left <= 0) return null;
+                    let w = t.difficulty === 'Hard' ? 1.5 : (t.difficulty === 'Medium' ? 1.2 : 1);
+                    return { ...t, dailyGoal: Math.min(left, (left / days) * w).toFixed(1), progress: Math.round((done/t.totalHours)*100), isDoneToday: t.sessions.some(s => s.date === todayStr) };
+                }).filter(t => t !== null).sort((a,b) => new Date(a.deadline) - new Date(b.deadline));
+
+                document.getElementById('today-count').innerText = `${sched.length} Left`;
+                document.getElementById('daily-list').innerHTML = sched.map(t => `
+                    <div class="bg-white dark:bg-gray-900 p-4 rounded-2xl shadow-sm border border-slate-100 dark:border-gray-800 flex items-center justify-between ${t.isDoneToday ? 'opacity-50' : ''}">
+                        <div class="flex items-center gap-3">
+                            <button onclick="app.toggle(${t.id}, ${t.dailyGoal})" class="w-6 h-6 rounded-full border-2 ${t.isDoneToday ? 'bg-green-500 border-green-500 text-white' : 'border-slate-300'}">${t.isDoneToday ? '✓' : ''}</button>
+                            <div><p class="text-[9px] font-bold text-primary uppercase">${t.subject}</p><h3 class="font-bold text-sm">${t.name}</h3><p class="text-[10px] text-slate-400">${t.dailyGoal}h session</p></div>
+                        </div>
+                        <button onclick="pomo.start('${t.name}')" class="p-2 bg-slate-50 dark:bg-gray-800 rounded-lg">⏱️</button>
+                    </div>
+                `).join('') || '<p class="text-center text-slate-400 py-10">No tasks today!</p>';
+
+                document.getElementById('master-list').innerHTML = this.tasks.map(t => `
+                    <div class="bg-slate-100 dark:bg-gray-900/50 p-3 rounded-xl flex items-center justify-between">
+                        <div class="flex-grow">
+                            <div class="flex justify-between mb-1"><span class="text-xs font-bold">${t.name}</span><span class="text-[9px] px-1 rounded badge-${t.difficulty.toLowerCase()}">${t.difficulty}</span></div>
+                            <div class="w-full bg-slate-200 dark:bg-gray-800 h-1 rounded-full"><div class="bg-primary h-full rounded-full" style="width:${Math.min(100, Math.round((t.sessions.reduce((a,s)=>a+s.hours,0)/t.totalHours)*100))}%"></div></div>
+                        </div>
+                        <button onclick="app.del(${t.id})" class="ml-3 text-slate-400">✕</button>
+                    </div>
+                `).join('');
+            },
+            toggle(id, goal) {
+                const t = this.tasks.find(x => x.id === id);
+                const d = new Date().toISOString().split('T')[0];
+                const i = t.sessions.findIndex(s => s.date === d);
+                i > -1 ? t.sessions.splice(i, 1) : t.sessions.push({ date: d, hours: parseFloat(goal) });
+                this.save(); this.render();
+            },
+            del(id) { if(confirm('Delete?')) { this.tasks = this.tasks.filter(t => t.id !== id); this.save(); this.render(); } }
+        };
+
+        const pomo = {
+            t: null, left: 1500, active: false,
+            start(label) {
+                if (this.active) return; this.active = true; this.left = 1500;
+                document.getElementById('focus-banner').classList.remove('hidden');
+                document.getElementById('timer-label').innerText = `Focus: ${label}`;
+                this.t = setInterval(() => {
+                    this.left--; this.update();
+                    if (this.left <= 0) this.stop(true);
+                }, 1000);
+            },
+            update() {
+                const m = Math.floor(this.left/60), s = this.left%60;
+                document.getElementById('timer-display').innerText = `${m}:${s<10?'0':''}${s}`;
+            },
+            stop(done) {
+                clearInterval(this.t); this.active = false;
+                document.getElementById('focus-banner').classList.add('hidden');
+                if (done) { document.getElementById('beep-sound').play(); alert("Session finished!"); }
+            }
+        };
+        window.onload = () => app.init();
+    </script>
+</body>
+                                                                                                   </html>
